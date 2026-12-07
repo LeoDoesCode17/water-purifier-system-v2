@@ -11,10 +11,7 @@ namespace pages
         void update(LiquidCrystal_I2C &lcd, long encoderDelta, bool buttonPressed) override;
 
     private:
-        void render(LiquidCrystal_I2C &lcd);
-
-        int selected_ = 0; // index of the item under the cursor
-        int top_ = 0;      // index of the item shown on the first row
+        int selected_ = 0; // Only used in IDLE: 0 = Start, 1 = Back
     };
 
     extern StartPage start_page;
