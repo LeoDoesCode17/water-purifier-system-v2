@@ -34,3 +34,16 @@ struct MqttConfig
     String username;      // Optional: empty means "connect without authentication"
     String password;      // Optional
 };
+
+enum class StateMachine : uint8_t
+{
+    IDLE,
+    RAW_SAMPLING,
+    MEASURING,
+    DOSING,
+    MIXING,
+    SETTLING,
+    FINAL_SAMPLING,
+    COMPLETED,
+    FAILED
+};
