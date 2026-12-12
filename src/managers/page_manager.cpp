@@ -12,12 +12,17 @@
 #include "ui/test_actuators_page.h"
 #include "ui/start_page.h"
 #include "ui/network_status_page.h"
+#include "ui/ota_page.h" 
+#include "ota_manager.h"
 
 namespace
 {
     LiquidCrystal_I2C *lcd_ptr = nullptr;
     pages::IPage *current_page = nullptr;
     long last_encoder_position = 0;
+
+    pages::PageId current_id = pages::PageId::Landing;      // new: which page is showing right now
+    pages::PageId page_before_ota = pages::PageId::Landing; // new: where to return if the update fails
 
     pages::IPage *page_for(pages::PageId id)
     {
@@ -45,8 +50,29 @@ namespace
             return &pages::start_page;
         case pages::PageId::NetworkStatus:
             return &pages::network_status_page;
+        case pages::PageId::Ota: // new
+            return &pages::ota_page;
         }
         return &pages::landing_page;
+    }
+
+    // new: shows the OTA page while a firmware update runs, and goes back if it fails.
+    // Called from update(), i.e. from the main task, the only task that may touch the LCD.
+    // (The OTA callbacks run in the OTA task, so they only set a state and never draw anything.)
+    void handle_ota_display()
+    {
+        const ota_manager::OtaState ota = ota_manager::get_ota_state();
+
+        if ((ota == ota_manager::OtaState::IN_PROGRESS || ota == ota_manager::OtaState::SUCCESS) &&
+            current_id != pages::PageId::Ota)
+        {
+            page_before_ota = current_id; // Remember the page we are leaving
+            page_manager::navigate_to(pages::PageId::Ota);
+        }
+        else if (ota == ota_manager::OtaState::FAILED && current_id == pages::PageId::Ota)
+        {
+            page_manager::navigate_to(page_before_ota); // Update failed: back to where we were
+        }
     }
 }
 
@@ -65,6 +91,8 @@ namespace page_manager
             return;
         }
 
+        handle_ota_display(); // new: may switch to / from the OTA page before the page below is updated
+
         const long position = sensor_manager::getEncoderPosition();
         const long delta = position - last_encoder_position;
         last_encoder_position = position;
@@ -81,6 +109,7 @@ namespace page_manager
 
         sensor_manager::setEncoderPosition(0);
         last_encoder_position = 0;
+        current_id = id; // new: keep track of which page is active
         current_page = page_for(id);
         current_page->onEnter(*lcd_ptr);
     }
