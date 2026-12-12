@@ -18,5 +18,6 @@ namespace pages
         Start,
         NetworkConfig,
         NetworkStatus,
+        Ota,
     };
 }
