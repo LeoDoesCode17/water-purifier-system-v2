@@ -59,6 +59,12 @@ namespace pages
             rows[2] = progressBar(100);
             rows[3] = "Rebooting...";
         }
+        else if (state == ota_manager::OtaState::FAILED) // new
+        {
+            rows[1] = "Update failed!";
+            rows[2] = "Please try again";
+            rows[3] = "Returning...";
+        }
         else
         {
             rows[1] = "Do not power off!";

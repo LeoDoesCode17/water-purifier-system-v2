@@ -12,7 +12,7 @@
 #include "ui/test_actuators_page.h"
 #include "ui/start_page.h"
 #include "ui/network_status_page.h"
-#include "ui/ota_page.h" 
+#include "ui/ota_page.h"
 #include "ota_manager.h"
 
 namespace
@@ -59,9 +59,19 @@ namespace
     // new: shows the OTA page while a firmware update runs, and goes back if it fails.
     // Called from update(), i.e. from the main task, the only task that may touch the LCD.
     // (The OTA callbacks run in the OTA task, so they only set a state and never draw anything.)
+    // new: how long "Update failed!" stays on screen before returning to the previous page
+    constexpr unsigned long OTA_FAILURE_NOTICE_MS = 2000;
+    bool ota_failure_seen = false;          // true once the OTA page has been showing the failure
+    unsigned long ota_failure_since_ms = 0; // when that started
+
     void handle_ota_display()
     {
         const ota_manager::OtaState ota = ota_manager::get_ota_state();
+
+        if (ota != ota_manager::OtaState::FAILED)
+        {
+            ota_failure_seen = false; // A new update started (or none failed): reset the notice timer
+        }
 
         if ((ota == ota_manager::OtaState::IN_PROGRESS || ota == ota_manager::OtaState::SUCCESS) &&
             current_id != pages::PageId::Ota)
@@ -71,7 +81,16 @@ namespace
         }
         else if (ota == ota_manager::OtaState::FAILED && current_id == pages::PageId::Ota)
         {
-            page_manager::navigate_to(page_before_ota); // Update failed: back to where we were
+            if (!ota_failure_seen)
+            {
+                ota_failure_seen = true; // First loop with the failure: start the notice timer
+                ota_failure_since_ms = millis();
+            }
+            else if (millis() - ota_failure_since_ms >= OTA_FAILURE_NOTICE_MS)
+            {
+                ota_failure_seen = false;
+                page_manager::navigate_to(page_before_ota); // Notice shown long enough: go back
+            }
         }
     }
 }
