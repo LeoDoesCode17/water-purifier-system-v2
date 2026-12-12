@@ -6,6 +6,7 @@
 #include "managers/network_manager.h"
 #include "managers/page_manager.h"
 #include "managers/queue_manager.h"
+#include "managers/ota_manager.h"
 #include "core/type.h"
 
 namespace
@@ -39,7 +40,7 @@ void networkTask(void *pv)
   network_manager::initialize_on_core_0();
   for (;;)
   {
-    network_manager::update_on_core_0(); 
+    network_manager::update_on_core_0();
     vTaskDelay(pdMS_TO_TICKS(20));
   }
 }
@@ -70,6 +71,35 @@ void uartSensorConsumeTask(void *pv)
   }
 }
 
+void otaHandlerTask(void *pv)
+{
+  Serial.printf("[RTOS] Core-%d - ota handler task started\n", xPortGetCoreID());
+  TickType_t xLastWakeTime = xTaskGetTickCount();
+  const TickType_t xPeriod = pdMS_TO_TICKS(20);
+  bool is_wifi_connected = false;
+  if (network_manager::isWifiConnected())
+  {
+    ota_manager::initialize();
+    is_wifi_connected = true;
+  }
+
+  for (;;)
+  {
+    const bool connected = network_manager::isWifiConnected();
+    if (connected && !is_wifi_connected)
+    {
+      ota_manager::initialize(); // Wi-Fi just came (back) up
+    }
+    is_wifi_connected = connected;
+
+    if (connected)
+    {
+      ota_manager::handle();
+    }
+    vTaskDelayUntil(&xLastWakeTime, xPeriod);
+  }
+}
+
 void setup()
 {
   Serial.begin(115200);
@@ -90,6 +120,7 @@ void setup()
   xTaskCreatePinnedToCore(uartSensorProduceTask, "UartSensorProduceTask", LIGHT_TASK_STACK_BYTES, NULL, TASK_PRIORITY, NULL, 0);
   xTaskCreatePinnedToCore(mainTask, "MainTask", TASK_STACK_BYTES, NULL, TASK_PRIORITY, NULL, 1);
   xTaskCreatePinnedToCore(uartSensorConsumeTask, "UartSensorConsumeTask", LIGHT_TASK_STACK_BYTES, NULL, TASK_PRIORITY, NULL, 1);
+  xTaskCreatePinnedToCore(otaHandlerTask, "OtaHandlerTask", TASK_STACK_BYTES, NULL, TASK_PRIORITY, NULL, 1);
 }
 
 void loop()
