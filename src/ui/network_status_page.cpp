@@ -10,7 +10,7 @@ namespace pages
 
     namespace
     {
-        constexpr int LCD_ROWS = 4;
+        constexpr int LCD_ROWS = 4;                          // The physical LCD has 4 rows (0-3). Never more!
         constexpr int TITLE_ROWS = 1;                        // Row 0 is reserved for the title
         constexpr int VISIBLE_ITEMS = LCD_ROWS - TITLE_ROWS; // Rows 1-3 show list entries (3 at a time)
         constexpr int TEXT_WIDTH = lcd_utils::COLS - 2;      // 18 characters left after the "> " cursor
@@ -18,12 +18,15 @@ namespace pages
 
         const char *const TITLE = "NETWORK STATUS";
 
-        // The list entries, in display order
+        // The list entries, in display order. The MAC address needs two lines:
+        // "MAC address:" is the label and the 17-character address sits on the line below it.
         enum Item
         {
             ITEM_WIFI,
             ITEM_MQTT,
             ITEM_IP,
+            ITEM_MAC_LABEL,
+            ITEM_MAC_VALUE,
             ITEM_BACK,
         };
         constexpr int ITEM_COUNT = ITEM_BACK + 1;
@@ -43,7 +46,8 @@ namespace pages
         wifi_ = network_manager::isWifiConnected(); // Read the current state...
         mqtt_ = network_manager::isMqttConnected();
         ip_ = network_manager::getLocalIp();
-        lastPollMs_ = millis(); // ...and start the poll timer from now
+        mac_ = network_manager::get_mac_address(); // const char* -> String (a null pointer gives an empty String)
+        lastPollMs_ = millis();                    // ...and start the poll timer from now
 
         render(lcd);
     }
@@ -113,6 +117,13 @@ namespace pages
                                                                           : "IP:" + address;
         }
 
+        case ITEM_MAC_LABEL:
+            return "MAC address:";
+
+        case ITEM_MAC_VALUE:
+            // 1 space of indent + 17 characters ("AA:BB:CC:DD:EE:FF") = 18 = TEXT_WIDTH
+            return " " + (mac_.length() > 0 ? mac_ : String("-"));
+
         case ITEM_BACK:
             return "Back";
         }
@@ -139,7 +150,7 @@ namespace pages
             const int index = top_ + row; // Which list entry belongs on this row
 
             if (index < ITEM_COUNT)
-            {   
+            {
                 lcd_utils::printLine(lcd, row + TITLE_ROWS,
                                      String(index == selected_ ? "> " : "  ") + lineText(index));
             }
